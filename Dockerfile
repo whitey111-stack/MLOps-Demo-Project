@@ -12,7 +12,7 @@ COPY src ./src
 RUN npm run build
 
 # Unprivileged nginx runtime (listens on port 8080, compatible with arbitrary UIDs)
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS production
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS production
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
