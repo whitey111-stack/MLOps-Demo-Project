@@ -1,4 +1,4 @@
-name: Release Helm Chart
+name: Release Helm Chart & Python Package
 
 on:
   push:
@@ -10,11 +10,13 @@ permissions:
 
 jobs:
   package-and-release:
-    name: Verify, Package Helm Chart & Publish Release
+    name: Verify, Package Helm Chart & Wheel, Publish Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
@@ -26,31 +28,34 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install PyYAML
-        run: python3 -m pip install --quiet pyyaml
+      - name: Build Python wheel & source distribution
+        run: |
+          python3 -m pip install --quiet build
+          python3 -m build --outdir dist-release
+          python3 -m pip install --quiet dist-release/*.whl
 
       - name: Lint and verify restricted-v2 compliance before packaging
         run: |
+          python3 -m unittest discover -s tests -v
           helm lint deployments/helm/ai-models --strict
-          helm template ai-models deployments/helm/ai-models | python3 scripts/verify-restricted-v2.py -
-          python3 scripts/verify-restricted-v2.py deployments/openshift
+          helm template ai-models deployments/helm/ai-models | openshift-scc-lint -
+          openshift-scc-lint --profile restricted-v2-strict deployments/openshift
 
-      - name: Package Helm chart and compute checksums
+      - name: Package Helm chart and compute SHA-256 checksums
         run: |
-          mkdir -p dist-release
           helm package deployments/helm/ai-models -d dist-release
-          (cd dist-release && sha256sum *.tgz > SHA256SUMS.txt)
+          (cd dist-release && sha256sum *.tgz *.whl *.tar.gz > SHA256SUMS.txt)
           ls -la dist-release
 
-      - name: Create or update GitHub Release with chart archive
+      - name: Create or update GitHub Release with chart and Python distributions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" dist-release/*.tgz dist-release/SHA256SUMS.txt --clobber
+            gh release upload "$TAG_NAME" dist-release/*.tgz dist-release/*.whl dist-release/*.tar.gz dist-release/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG_NAME" dist-release/*.tgz dist-release/SHA256SUMS.txt \
-              --title "$TAG_NAME — OpenShift MLOps Kit" \
+            gh release create "$TAG_NAME" dist-release/*.tgz dist-release/*.whl dist-release/*.tar.gz dist-release/SHA256SUMS.txt \
+              --title "$TAG_NAME — OpenShift MLOps Kit & openshift-scc-lint" \
               --generate-notes
           fi

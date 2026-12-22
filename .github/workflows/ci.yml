@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -35,23 +37,56 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-  scc-verifier:
-    name: OpenShift restricted-v2 Verifier Tests
+  scc-package-and-action:
+    name: Python Package, SARIF Tests & Reusable GitHub Action
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install PyYAML
-        run: python3 -m pip install --quiet pyyaml
+      - name: Install build tooling and package
+        run: |
+          python3 -m pip install --quiet build
+          python3 -m build
+          python3 -m pip install --quiet dist/*.whl
 
-      - name: Run verifier unit & regression tests
-        run: python3 -m unittest discover -s tests -v
+      - name: Run openshift-scc-lint unit & SARIF tests
+        run: |
+          openshift-scc-lint --version
+          python3 -m unittest discover -s tests -v
+
+      - name: Dogfood reusable GitHub Action (text mode)
+        uses: ./
+        with:
+          targets: deployments/openshift
+          format: text
+          profile: restricted-v2-strict
+
+      - name: Dogfood reusable GitHub Action (SARIF mode)
+        uses: ./
+        with:
+          targets: deployments/openshift
+          format: sarif
+          output-file: /tmp/openshift-scc.sarif
+
+      - name: Verify generated SARIF report
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("/tmp/openshift-scc.sarif", "r", encoding="utf-8") as fh:
+              data = json.load(fh)
+          assert data["version"] == "2.1.0"
+          assert data["runs"][0]["tool"]["driver"]["name"] == "openshift-scc-lint"
+          assert data["runs"][0]["results"] == []
+          print("SARIF 2.1.0 report verified cleanly.")
+          PY
 
   helm-and-manifests:
     name: Helm Lint, Render, YAML & restricted-v2 SCC Verification
@@ -59,6 +94,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
@@ -70,8 +107,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install PyYAML
-        run: python3 -m pip install --quiet pyyaml
+      - name: Install openshift-scc-lint
+        run: python3 -m pip install --quiet .
 
       - name: Lint Helm chart (strict)
         run: helm lint deployments/helm/ai-models --strict
@@ -83,7 +120,7 @@ jobs:
 
       - name: Verify OpenShift restricted-v2 SCC compliance
         run: |
-          python3 scripts/verify-restricted-v2.py deployments/openshift /tmp/rendered-chart.yaml
+          openshift-scc-lint deployments/openshift /tmp/rendered-chart.yaml
 
       - name: Validate YAML manifests and Prometheus rules
         run: |
@@ -110,6 +147,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Run ShellCheck on deployment scripts
         run: shellcheck scripts/deploy-model.sh

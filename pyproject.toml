@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openshift-scc-lint"
+version = "1.2.0"
+description = "OpenShift 4.x restricted-v2 SCC compliance verifier for Kubernetes, OpenShift, and Helm manifests with JSON and SARIF output."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = [
+  "PyYAML>=6.0",
+]
+keywords = [
+  "openshift",
+  "kubernetes",
+  "scc",
+  "restricted-v2",
+  "helm",
+  "mlops",
+  "security",
+  "sarif",
+  "linter",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: System :: Systems Administration",
+]
+
+[project.scripts]
+openshift-scc-lint = "openshift_scc_lint.cli:console_main"
+
+[project.urls]
+Homepage = "https://github.com/whitey111-stack/MLOps-Demo-Project"
+Repository = "https://github.com/whitey111-stack/MLOps-Demo-Project"
+Issues = "https://github.com/whitey111-stack/MLOps-Demo-Project/issues"
+Changelog = "https://github.com/whitey111-stack/MLOps-Demo-Project/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+packages = ["openshift_scc_lint"]

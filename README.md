@@ -1,12 +1,64 @@
-# OpenShift MLOps Kit
+# OpenShift MLOps Kit & `openshift-scc-lint`
 
 [![CI](https://github.com/whitey111-stack/MLOps-Demo-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/whitey111-stack/MLOps-Demo-Project/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/whitey111-stack/MLOps-Demo-Project/badge)](https://scorecard.dev/viewer/?uri=github.com/whitey111-stack/MLOps-Demo-Project)
 [![Release](https://img.shields.io/github/v/release/whitey111-stack/MLOps-Demo-Project)](https://github.com/whitey111-stack/MLOps-Demo-Project/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-An open-source deployment kit and **`restricted-v2` SCC compliance verifier** for self-hosting open-weights LLMs (vLLM / LLaMA) and diffusion models (Stable Diffusion XL) on OpenShift 4.x and Kubernetes GPU clusters.
+An open-source **OpenShift 4.x `restricted-v2` SCC compliance linter** (usable as a GitHub Action, `pre-commit` hook, and installable Python CLI/library with SARIF 2.1.0 output) paired with a complete `restricted-v2`-compatible deployment kit for self-hosting open-weights LLMs (vLLM / LLaMA) and diffusion models (Stable Diffusion XL) on OpenShift and Kubernetes GPU clusters.
 
-Most open-source inference charts assume root container privileges or hardcoded UIDs/GIDs that get rejected on OpenShift 4.x clusters enforcing the default `restricted-v2` Security Context Constraint. This repository provides `restricted-v2`-compatible Helm charts and raw OpenShift manifests, a standalone Python verifier CLI for auditing manifests in CI, Terraform/Ansible GPU worker automation, Prometheus/Grafana observability configs, and a React telemetry dashboard connected to Prometheus HTTP API v1.
+Most open-source inference charts assume root container privileges or hardcoded UIDs/GIDs that fail admission on OpenShift 4.x clusters enforcing `restricted-v2`. This repository provides reusable policy verification tooling alongside audited Helm charts, raw OpenShift manifests, Terraform/Ansible GPU worker automation, Prometheus/Grafana observability configs, and a React telemetry UI.
+
+## Use `openshift-scc-lint` in Your Own Repository
+
+### Option 1: Reusable GitHub Action (with GitHub Code Scanning SARIF)
+
+```yaml
+- name: Audit manifests for OpenShift restricted-v2 SCC
+  uses: whitey111-stack/MLOps-Demo-Project@v1.2.0
+  with:
+    targets: deployments/openshift
+    format: sarif
+    output-file: scc-results.sarif
+
+- name: Upload SARIF to GitHub Code Scanning
+  if: always()
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: scc-results.sarif
+```
+
+### Option 2: `pre-commit` Hook
+
+```yaml
+repos:
+  - repo: https://github.com/whitey111-stack/MLOps-Demo-Project
+    rev: v1.2.0
+    hooks:
+      - id: openshift-scc-lint
+```
+
+### Option 3: Installable Python CLI & Library
+
+```bash
+pip install "git+https://github.com/whitey111-stack/MLOps-Demo-Project.git@v1.2.0"
+
+# Audit raw manifests
+openshift-scc-lint deployments/openshift
+
+# Pipe rendered Helm output directly into the linter
+helm template ai-models deployments/helm/ai-models | openshift-scc-lint -
+
+# Strict profile + SARIF 2.1.0 export
+openshift-scc-lint --profile restricted-v2-strict --format sarif --output scc.sarif deployments/openshift
+```
+
+```python
+from openshift_scc_lint import check_yaml_stream, to_sarif
+
+workloads, violations = check_yaml_stream(yaml_text, "deploy.yaml")
+sarif_report = to_sarif(violations)
+```
 
 ## Architecture Overview
 
@@ -28,12 +80,15 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for security invariants and [ROADMAP.md](
 ## What's Inside
 
 ```text
-├── .github/workflows/                 # CI (lint, tests, Helm, SCC verifier), Pages, and chart release workflows
+├── action.yml                         # Reusable GitHub Action for openshift-scc-lint
+├── .pre-commit-hooks.yaml             # pre-commit hook definition
+├── pyproject.toml                     # PEP 621 package metadata for openshift-scc-lint
+├── openshift_scc_lint/                # Installable Python package (verifier engine, CLI, SARIF 2.1.0)
 ├── scripts/
-│   ├── verify-restricted-v2.py        # Standalone OpenShift restricted-v2 SCC manifest verifier CLI
+│   ├── verify-restricted-v2.py        # Backward-compatible CLI wrapper
 │   └── deploy-model.sh                # OpenShift Helm rollout & prerequisite checker
 ├── tests/
-│   └── test_verify_restricted_v2.py   # Unit & regression tests for the SCC verifier
+│   └── test_verify_restricted_v2.py   # Unit, SARIF, CLI & regression tests
 ├── deployments/
 │   ├── helm/ai-models/                # Helm v2 chart (vLLM, SDXL, Dashboard, Route, HPA, NetworkPolicy, ServiceMonitor)
 │   └── openshift/                     # Raw OpenShift restricted-v2 manifests, RBAC, PVCs, NetworkPolicies
@@ -47,29 +102,25 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for security invariants and [ROADMAP.md](
 └── src/                               # React + Vite + Tailwind + Recharts telemetry dashboard
 ```
 
-## Key Features
+## Rules Enforced by `openshift-scc-lint`
 
-- **Standalone `restricted-v2` SCC Verifier CLI (`scripts/verify-restricted-v2.py`)**: Audit raw YAML directories or piped `helm template` streams for non-root enforcement, omitted UID/GID ranges, `seccompProfile: RuntimeDefault`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, unprivileged ports, and disallowed `hostPath`/host namespace flags (supports `--format text` and `--format json`).
-- **Complete OpenShift-Ready Helm Chart (`deployments/helm/ai-models`)**: Configurable deployments for vLLM/LLaMA, Stable Diffusion XL, and the telemetry dashboard, plus Services, edge-TLS Routes, HPA, NetworkPolicies, and Prometheus `ServiceMonitor` — verified with `helm lint --strict` and `verify-restricted-v2.py` in CI.
-- **Prometheus-Backed Telemetry UI**: Connects to a live Prometheus server via `VITE_PROMETHEUS_URL` or the in-app endpoint bar (`/api/v1/query` & `/api/v1/alerts`) and falls back cleanly to sample telemetry when running locally without a cluster.
-- **Unprivileged Container Build**: Multi-stage `Dockerfile` using `node:20-alpine` and `nginxinc/nginx-unprivileged:1.27-alpine` listening on port `8080` with a `/health` endpoint.
+| Rule ID | Check | OpenShift `restricted-v2` Requirement |
+| --- | --- | --- |
+| `SCC001` | Host namespaces | Forbids `hostNetwork`, `hostPID`, and `hostIPC` |
+| `SCC002` | `hostPath` volumes | Forbids `hostPath` mounts |
+| `SCC003` | Dynamic UID/GID allocation | Forbids hardcoded `runAsUser`, `runAsGroup`, and `fsGroup` |
+| `SCC004` | Privileged mode | Forbids `privileged: true` |
+| `SCC005` | Non-root execution | Requires `runAsNonRoot: true` |
+| `SCC006` | Privilege escalation | Requires `allowPrivilegeEscalation: false` |
+| `SCC007` | Capability dropping | Requires `capabilities.drop: ["ALL"]` |
+| `SCC008` | Added capabilities | Permits only `NET_BIND_SERVICE` |
+| `SCC009` | Seccomp profile | Requires `RuntimeDefault` or `Localhost` |
+| `SCC010` | Unprivileged ports | Requires `containerPort >= 1024` |
+| `SCC011` | ServiceAccount token (`--profile restricted-v2-strict`) | Requires `automountServiceAccountToken: false` |
 
-## Quick Start
+## Quick Start (Dashboard & Helm Chart)
 
-### 1. Verify Manifests Against OpenShift `restricted-v2` SCC
-
-```bash
-# Audit raw OpenShift manifests
-python3 scripts/verify-restricted-v2.py deployments/openshift
-
-# Pipe rendered Helm chart output directly into the verifier
-helm template ai-models deployments/helm/ai-models | python3 scripts/verify-restricted-v2.py -
-
-# Emit machine-readable JSON for CI gates
-python3 scripts/verify-restricted-v2.py --format json deployments/openshift
-```
-
-### 2. Run the Dashboard Locally
+### 1. Run the Dashboard Locally
 
 ```bash
 git clone https://github.com/whitey111-stack/MLOps-Demo-Project.git
@@ -80,9 +131,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Set `VITE_PROMETHEUS_URL` in `.env` (or enter it in the dashboard header) to query a live Prometheus instance. Leave it empty to inspect the dashboard in sample telemetry mode.
-
-### 3. Run All Local Checks (Frontend + SCC Verifier)
+### 2. Run All Local Verification Checks
 
 ```bash
 npm run lint
@@ -91,43 +140,24 @@ npm run build
 python3 -m unittest discover -s tests -v
 ```
 
-### 4. Build & Run the Unprivileged Container
+### 3. Validate and Deploy the Helm Chart
 
 ```bash
-docker build -t openshift-mlops-dashboard .
-docker run -p 8080:8080 openshift-mlops-dashboard
-```
-
-### 5. Validate and Deploy the Helm Chart
-
-```bash
-# Lint, render, and verify SCC compliance
 helm lint deployments/helm/ai-models --strict
-helm template ai-models deployments/helm/ai-models | python3 scripts/verify-restricted-v2.py -
+helm template ai-models deployments/helm/ai-models | python3 -m openshift_scc_lint -
 
-# Deploy to an OpenShift namespace
 oc new-project ai-models
 oc apply -f deployments/openshift/rbac/ -n ai-models
 oc apply -f deployments/openshift/storage/ -n ai-models
 helm upgrade --install ai-models deployments/helm/ai-models -n ai-models
 ```
 
-Or use the deployment script for dry-run and staged rollouts:
-
-```bash
-chmod +x scripts/deploy-model.sh
-./scripts/deploy-model.sh -m llama-7b -e staging --dry-run
-```
-
 See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for full Terraform, Ansible, and monitoring instructions.
 
-## Contributing
+## Contributing & Security
 
-Contributions, bug reports, SCC rule additions, and manifest improvements are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
-
-## Security
-
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
+- Contributions, bug reports, SCC rule additions, and manifest improvements are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 

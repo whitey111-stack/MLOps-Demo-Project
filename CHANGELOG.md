@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.2.0] - 2026-12-22
+
+### Added
+- Installable Python package `openshift-scc-lint` (`pyproject.toml`, `openshift_scc_lint/`) exposing both CLI (`openshift-scc-lint`) and Python API (`check_yaml_stream`, `check_document`, `to_sarif`).
+- SARIF 2.1.0 output (`--format sarif`), `--output` file export, stable rule IDs (`SCC001`–`SCC011`), and `--profile restricted-v2-strict` policy mode.
+- Reusable GitHub Action (`action.yml`) and `pre-commit` hook (`.pre-commit-hooks.yaml`) so external repositories can adopt `openshift-scc-lint` directly in CI.
+- OpenSSF Scorecard supply-chain security workflow (`.github/workflows/scorecard.yml`) and hardened `persist-credentials: false` workflow checkouts.
+- Release workflow builds and publishes both Helm chart (`.tgz`) and Python wheel/sdist (`.whl`, `.tar.gz`) distributions with `SHA256SUMS.txt`.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
@@ -23,9 +32,3 @@ All notable changes to this project are documented in this file.
 - OpenShift RBAC (`deployments/openshift/rbac/`), storage PVCs (`deployments/openshift/storage/`), and NetworkPolicies (`deployments/openshift/network-policies/`).
 - Prometheus `ServiceMonitor` and recording rules in `monitoring/prometheus/model-metrics.yaml`.
 - Live Prometheus HTTP API v1 telemetry client (`src/lib/prometheus.js`) with sample fallback mode, model filtering/inspection, and Vitest test suite.
-
-### Fixed
-- OpenShift `restricted-v2` SCC compatibility in LLaMA and Stable Diffusion manifests (removed hardcoded UID/GID, dropped all Linux capabilities, removed runtime `pip install` and `/root` mount).
-- Unprivileged `Dockerfile` and `nginx.conf` (port `8080`, `nginxinc/nginx-unprivileged`, `wget` health check, committed lockfile).
-- Interactive tab switching and ARIA roles in `src/components/ui/tabs.jsx`.
-- Removed unused scaffold boilerplate, anonymous chart metadata, and ShellCheck issues in `scripts/deploy-model.sh`.

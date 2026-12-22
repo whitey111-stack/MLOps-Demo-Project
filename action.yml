@@ -1,0 +1,55 @@
+name: "OpenShift restricted-v2 SCC Lint"
+description: "Audit Kubernetes, OpenShift, and rendered Helm YAML manifests for OpenShift 4.x restricted-v2 SCC compliance with text, JSON, or SARIF output."
+author: "whitey111-stack"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  targets:
+    description: "Space-separated list of YAML manifest files or directories to audit."
+    required: true
+  format:
+    description: "Output format: text, json, or sarif."
+    required: false
+    default: "text"
+  profile:
+    description: "Policy profile: restricted-v2 or restricted-v2-strict."
+    required: false
+    default: "restricted-v2"
+  output-file:
+    description: "Optional path to write the formatted report (useful for SARIF upload)."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version used to run openshift-scc-lint."
+    required: false
+    default: "3.11"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install openshift-scc-lint
+      shell: bash
+      run: python3 -m pip install --quiet --no-cache-dir "${{ github.action_path }}"
+
+    - name: Run openshift-scc-lint
+      shell: bash
+      env:
+        SCC_TARGETS: ${{ inputs.targets }}
+        SCC_FORMAT: ${{ inputs.format }}
+        SCC_PROFILE: ${{ inputs.profile }}
+        SCC_OUTPUT: ${{ inputs.output-file }}
+      run: |
+        args=(--format "$SCC_FORMAT" --profile "$SCC_PROFILE")
+        if [ -n "$SCC_OUTPUT" ]; then
+          args+=(--output "$SCC_OUTPUT")
+        fi
+        # shellcheck disable=SC2206
+        target_list=($SCC_TARGETS)
+        openshift-scc-lint "${args[@]}" "${target_list[@]}"

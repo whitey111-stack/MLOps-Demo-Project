@@ -1,0 +1,7 @@
+- id: openshift-scc-lint
+  name: OpenShift restricted-v2 SCC Lint
+  description: Verify Kubernetes/OpenShift YAML manifests against OpenShift 4.x restricted-v2 SCC rules.
+  entry: openshift-scc-lint
+  language: python
+  types: [yaml]
+  pass_filenames: true
