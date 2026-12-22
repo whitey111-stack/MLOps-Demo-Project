@@ -7,6 +7,14 @@ Enabled workloads:
 {{- if .Values.stableDiffusion.enabled }}
   - Stable Diffusion ({{ .Values.stableDiffusion.model.variant }}): service {{ include "ai-models.fullname" . }}-sd
 {{- end }}
+{{- if .Values.dashboard.enabled }}
+  - Telemetry Dashboard: service {{ include "ai-models.fullname" . }}-dashboard
+{{- end }}
 
 Check rollout status:
   oc get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+{{- if and .Values.dashboard.enabled .Values.dashboard.route.enabled }}
+
+Inspect the dashboard Route:
+  oc get route {{ include "ai-models.fullname" . }}-dashboard -n {{ .Release.Namespace }}
+{{- end }}

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.1.0] - 2026-12-22
+
+### Added
+- Standalone OpenShift `restricted-v2` SCC compliance verifier CLI (`scripts/verify-restricted-v2.py`) supporting file/directory scans, piped `helm template` stdin streams, and JSON/text CI output.
+- Unit and regression test suite (`tests/test_verify_restricted_v2.py`) integrated into GitHub Actions CI.
+- Helm chart templates for the unprivileged telemetry dashboard (`dashboard-deployment.yaml`, `dashboard-service.yaml`, `dashboard-route.yaml`) with edge-TLS Route support.
+- `ARCHITECTURE.md`, `ROADMAP.md`, `NOTICE`, `.github/dependabot.yml`, `.github/ISSUE_TEMPLATE/config.yml`, manual GitHub Pages workflow (`.github/workflows/pages.yml`), and tagged Helm chart release workflow (`.github/workflows/release.yml`).
+- Configurable `VITE_BASE_PATH` in `vite.config.js` for subpath static deployments.
+
+### Fixed
+- Replaced `LICENSE` with canonical SPDX Apache-2.0 text so GitHub and automated tooling reliably detect `Apache-2.0`.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

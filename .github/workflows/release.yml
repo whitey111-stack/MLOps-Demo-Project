@@ -1,0 +1,56 @@
+name: Release Helm Chart
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    name: Verify, Package Helm Chart & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.4"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Lint and verify restricted-v2 compliance before packaging
+        run: |
+          helm lint deployments/helm/ai-models --strict
+          helm template ai-models deployments/helm/ai-models | python3 scripts/verify-restricted-v2.py -
+          python3 scripts/verify-restricted-v2.py deployments/openshift
+
+      - name: Package Helm chart and compute checksums
+        run: |
+          mkdir -p dist-release
+          helm package deployments/helm/ai-models -d dist-release
+          (cd dist-release && sha256sum *.tgz > SHA256SUMS.txt)
+          ls -la dist-release
+
+      - name: Create or update GitHub Release with chart archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist-release/*.tgz dist-release/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG_NAME" dist-release/*.tgz dist-release/SHA256SUMS.txt \
+              --title "$TAG_NAME — OpenShift MLOps Kit" \
+              --generate-notes
+          fi

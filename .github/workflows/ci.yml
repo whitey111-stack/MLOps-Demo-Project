@@ -35,8 +35,26 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  scc-verifier:
+    name: OpenShift restricted-v2 Verifier Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Run verifier unit & regression tests
+        run: python3 -m unittest discover -s tests -v
+
   helm-and-manifests:
-    name: Helm Lint, Render & YAML Validation
+    name: Helm Lint, Render, YAML & restricted-v2 SCC Verification
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -47,6 +65,14 @@ jobs:
         with:
           version: "v3.16.4"
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
       - name: Lint Helm chart (strict)
         run: helm lint deployments/helm/ai-models --strict
 
@@ -55,9 +81,12 @@ jobs:
           helm template ai-models deployments/helm/ai-models > /tmp/rendered-chart.yaml
           test -s /tmp/rendered-chart.yaml
 
+      - name: Verify OpenShift restricted-v2 SCC compliance
+        run: |
+          python3 scripts/verify-restricted-v2.py deployments/openshift /tmp/rendered-chart.yaml
+
       - name: Validate YAML manifests and Prometheus rules
         run: |
-          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
           python3 - <<'PY'
           import glob, sys, yaml
 

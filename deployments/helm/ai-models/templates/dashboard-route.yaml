@@ -1,0 +1,23 @@
+{{- if and .Values.dashboard.enabled .Values.dashboard.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "ai-models.fullname" . }}-dashboard
+  labels:
+    {{- include "ai-models.labels" . | nindent 4 }}
+    app.kubernetes.io/component: telemetry-dashboard
+spec:
+  {{- if .Values.dashboard.route.host }}
+  host: {{ .Values.dashboard.route.host | quote }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ include "ai-models.fullname" . }}-dashboard
+  port:
+    targetPort: http
+  {{- if .Values.dashboard.route.tls }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  {{- end }}
+{{- end }}

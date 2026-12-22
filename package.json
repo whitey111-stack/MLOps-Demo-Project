@@ -1,6 +1,6 @@
 {
   "name": "openshift-mlops-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OpenShift-ready AI model deployment kit (Helm, OpenShift manifests, Terraform, Ansible, Prometheus/Grafana) with a React telemetry dashboard.",
   "private": false,
   "license": "Apache-2.0",
