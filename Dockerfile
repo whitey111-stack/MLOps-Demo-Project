@@ -1,37 +1,25 @@
-# Multi-stage build for production-ready MLOps portfolio
-FROM node:18-alpine AS builder
+# Multi-stage, non-root container build compatible with OpenShift restricted-v2 SCC
+FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
-COPY package*.json ./
-COPY pnpm-lock.yaml ./
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Install pnpm and dependencies
-RUN npm install -g pnpm
-RUN pnpm install --frozen-lockfile
+COPY index.html postcss.config.js tailwind.config.js vite.config.js ./
+COPY src ./src
 
-# Copy source code
-COPY . .
+RUN npm run build
 
-# Build the application
-RUN pnpm run build
+# Unprivileged nginx runtime (listens on port 8080, compatible with arbitrary UIDs)
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS production
 
-# Production stage
-FROM nginx:alpine AS production
-
-# Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Add health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:80 || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/health || exit 1
 
-# Expose port
-EXPOSE 80
+EXPOSE 8080
 
-# Start nginx
 CMD ["nginx", "-g", "daemon off;"]

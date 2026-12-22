@@ -1,145 +1,98 @@
-# MLOps Portfolio - AI Model Deployment & Infrastructure
+# OpenShift MLOps Kit
 
-A comprehensive MLOps portfolio demonstrating expertise in AI model deployment, container orchestration, and production-ready infrastructure management.
+[![CI](https://github.com/whitey111-stack/MLOps-Demo-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/whitey111-stack/MLOps-Demo-Project/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## 🚀 Overview
+An open-source reference starter kit for self-hosting open-weights LLMs (vLLM / LLaMA) and diffusion models (Stable Diffusion XL) on OpenShift 4.x and Kubernetes GPU clusters.
 
-This portfolio showcases practical MLOps engineering skills including:
-- **AI Model Deployment**: Large Language Models (LLaMA, Code LLaMA) and Diffusion Models (Stable Diffusion)
-- **Container Orchestration**: OpenShift, Kubernetes, Docker deployments
-- **GPU Infrastructure**: H100 optimization and resource management
-- **Monitoring & Observability**: Prometheus, Grafana integration
-- **CI/CD Pipelines**: Automated deployment workflows
-- **Infrastructure as Code**: Terraform and Ansible configurations
+Most open-source inference examples assume root container privileges on plain Kubernetes. This repository bundles OpenShift `restricted-v2` SCC-compatible manifests, a complete Helm chart, Terraform/Ansible GPU node automation, Prometheus/Grafana observability configs, and a React telemetry dashboard that connects directly to Prometheus HTTP API v1 (with an automatic sample-data mode for local development).
 
-## 📊 Interactive Dashboard
+## What's Inside
 
-The main dashboard provides real-time monitoring of:
-- Model deployment metrics and performance
-- GPU utilization and resource allocation
-- Container health and scaling status
-- Pipeline execution tracking
-- Cost optimization analytics
-
-## 🛠 Technical Stack
-
-**Container Platforms**
-- OpenShift 4.x with enterprise security constraints
-- Kubernetes with Helm chart deployments
-- Docker and Podman containerization
-
-**AI/ML Frameworks**
-- PyTorch, Transformers, Diffusers
-- ONNX Runtime, TensorRT optimization
-- vLLM and Triton serving frameworks
-
-**Infrastructure & DevOps**
-- Terraform for cloud resource management
-- Ansible for configuration automation
-- GitOps workflows with ArgoCD
-- Prometheus/Grafana monitoring stack
-
-**Development Tools**
-- AI-assisted development with GitHub Copilot
-- Advanced debugging and profiling tools
-- Performance optimization utilities
-
-## 🏗 Project Structure
-
-```
-├── deployments/           # OpenShift & Kubernetes manifests
-├── infrastructure/        # Terraform and Ansible configs
-├── monitoring/           # Prometheus, Grafana dashboards
-├── pipelines/            # CI/CD workflow definitions
-├── scripts/              # Deployment and utility scripts
-├── docs/                 # Technical documentation
-└── dashboard/            # React monitoring interface
+```text
+├── .github/workflows/ci.yml           # CI: ESLint, Vitest, Vite build, Helm lint/template, YAML & ShellCheck
+├── deployments/
+│   ├── helm/ai-models/                # Complete Helm v2 chart (Deployment, Service, Route, HPA, NetworkPolicy, ServiceMonitor)
+│   └── openshift/                     # Raw OpenShift restricted-v2 manifests, RBAC, PVCs, NetworkPolicies
+├── infrastructure/
+│   ├── terraform/gpu-cluster/         # AWS EKS GPU node group + VPC + EFS storage module
+│   └── ansible/gpu-setup.yml          # GPU worker node provisioning (NVIDIA drivers, containerd, DCGM Exporter)
+├── monitoring/
+│   ├── prometheus/                    # ServiceMonitor, recording rules, and alert rules
+│   └── grafana/dashboards/            # AI model inference Grafana dashboard JSON
+├── scripts/deploy-model.sh            # OpenShift Helm rollout & prerequisite checker
+├── docs/DEPLOYMENT_GUIDE.md           # Step-by-step cluster deployment documentation
+└── src/                               # React + Vite + Tailwind + Recharts telemetry dashboard
 ```
 
-## ⚡ Key Features Demonstrated
+## Key Features
 
-### 1. OpenShift Constrained Deployments
-- PVC-only file system navigation
-- Security context configurations
-- Resource quota management
-- Network policy implementations
+- **OpenShift `restricted-v2` SCC Compatible**: Workloads omit hardcoded UIDs/GIDs, drop all Linux capabilities, disable privilege escalation, enforce `RuntimeDefault` seccomp profiles, and bind unprivileged port `8080`.
+- **Complete Helm Chart (`deployments/helm/ai-models`)**: Configurable deployments, Services, TLS-terminated OpenShift Routes, HorizontalPodAutoscaler, NetworkPolicies, and Prometheus `ServiceMonitor`, validated with `helm lint --strict` in CI.
+- **Prometheus-Backed Telemetry UI**: Connects to a live Prometheus server via `VITE_PROMETHEUS_URL` or the in-app endpoint bar (`/api/v1/query` & `/api/v1/alerts`) and falls back cleanly to sample telemetry when running locally without a cluster.
+- **Unprivileged Container Build**: Multi-stage `Dockerfile` using `node:20-alpine` and `nginxinc/nginx-unprivileged:1.27-alpine` listening on port `8080` with `/health` check.
 
-### 2. GPU-Optimized Model Serving
-- H100 infrastructure utilization
-- Model quantization and optimization
-- Multi-GPU scaling strategies
-- Memory management for large models
+## Quick Start
 
-### 3. Production-Ready Monitoring
-- Real-time metrics collection
-- Alerting and incident response
-- Performance bottleneck identification
-- Cost tracking and optimization
-
-### 4. Enterprise Security Compliance
-- Pod security standards adherence
-- RBAC implementation
-- Network segmentation
-- Audit logging and compliance
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js 18+
-- pnpm package manager
-- Docker or Podman
-- Access to Kubernetes/OpenShift cluster (optional)
-
-### Installation
+### 1. Run the Dashboard Locally
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd mlops-portfolio
+git clone https://github.com/whitey111-stack/MLOps-Demo-Project.git
+cd MLOps-Demo-Project
 
-# Install dependencies
-pnpm install
-
-# Start the development server
-pnpm run dev
-
-# Build for production
-pnpm run build
+npm ci
+cp .env.example .env
+npm run dev
 ```
 
-### Docker Deployment
+Set `VITE_PROMETHEUS_URL` in `.env` (or enter it in the dashboard header) to query a live Prometheus instance. Leave it empty to inspect the dashboard in sample telemetry mode.
+
+### 2. Run Lint, Tests, and Build
 
 ```bash
-# Build container image
-docker build -t mlops-portfolio .
-
-# Run locally
-docker run -p 3000:3000 mlops-portfolio
+npm run lint
+npm test
+npm run build
 ```
 
-## 📈 Dashboard Features
+### 3. Build & Run the Unprivileged Container
 
-The interactive dashboard includes:
-- **Model Performance Metrics**: Latency, throughput, accuracy tracking
-- **Resource Utilization**: GPU, CPU, memory consumption
-- **Deployment Status**: Health checks, scaling events, rollout progress
-- **Cost Analytics**: Resource costs, optimization recommendations
-- **Alert Management**: Real-time notifications and incident tracking
+```bash
+docker build -t openshift-mlops-dashboard .
+docker run -p 8080:8080 openshift-mlops-dashboard
+```
 
-## 🔧 Configuration
+### 4. Validate and Deploy the Helm Chart
 
-Environment variables and configuration options:
-- `MONITORING_ENDPOINT`: Prometheus metrics endpoint
-- `GPU_MONITORING`: Enable GPU metrics collection
-- `COST_TRACKING`: Enable cost analysis features
-- `ALERT_WEBHOOKS`: Configure notification endpoints
+```bash
+# Lint and inspect rendered manifests
+helm lint deployments/helm/ai-models --strict
+helm template ai-models deployments/helm/ai-models
 
-## 📋 Deployment Examples
+# Deploy to an OpenShift namespace
+oc new-project ai-models
+oc apply -f deployments/openshift/rbac/ -n ai-models
+oc apply -f deployments/openshift/storage/ -n ai-models
+helm upgrade --install ai-models deployments/helm/ai-models -n ai-models
+```
 
-This portfolio demonstrates deployment of:
-- **LLaMA 7B/13B/70B**: Production-ready inference endpoints
-- **Stable Diffusion XL**: High-performance image generation
-- **Code LLaMA**: Code completion and analysis services
-- **Custom Fine-tuned Models**: Domain-specific adaptations
+Or use the deployment script for dry-run and staged rollouts:
 
+```bash
+chmod +x scripts/deploy-model.sh
+./scripts/deploy-model.sh -m llama-7b -e staging --dry-run
+```
 
+See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for full Terraform, Ansible, and monitoring instructions.
+
+## Contributing
+
+Contributions, bug reports, and manifest improvements are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request.
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

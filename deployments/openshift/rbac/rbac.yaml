@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ai-model-sa
+  namespace: ai-models
+  labels:
+    app.kubernetes.io/part-of: openshift-mlops-kit
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ai-model-reader
+  namespace: ai-models
+  labels:
+    app.kubernetes.io/part-of: openshift-mlops-kit
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ai-model-reader-binding
+  namespace: ai-models
+  labels:
+    app.kubernetes.io/part-of: openshift-mlops-kit
+subjects:
+  - kind: ServiceAccount
+    name: ai-model-sa
+    namespace: ai-models
+roleRef:
+  kind: Role
+  name: ai-model-reader
+  apiGroup: rbac.authorization.k8s.io

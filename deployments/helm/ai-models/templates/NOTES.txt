@@ -1,0 +1,12 @@
+Release {{ .Release.Name }} installed in namespace {{ .Release.Namespace }}.
+
+Enabled workloads:
+{{- if .Values.llama.enabled }}
+  - LLaMA ({{ .Values.llama.model.size }}, {{ .Values.llama.model.precision }}): service {{ include "ai-models.fullname" . }}-llama
+{{- end }}
+{{- if .Values.stableDiffusion.enabled }}
+  - Stable Diffusion ({{ .Values.stableDiffusion.model.variant }}): service {{ include "ai-models.fullname" . }}-sd
+{{- end }}
+
+Check rollout status:
+  oc get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}

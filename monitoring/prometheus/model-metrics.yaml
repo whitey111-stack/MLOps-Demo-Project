@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ai-model-inference-metrics
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: openshift-mlops-kit
+spec:
+  namespaceSelector:
+    matchNames:
+      - ai-models
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - llama-7b
+          - stable-diffusion-xl
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ai-model-recording-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: openshift-mlops-kit
+spec:
+  groups:
+    - name: ai-model.recording
+      interval: 30s
+      rules:
+        - record: model:inference_latency_p95:seconds
+          expr: histogram_quantile(0.95, sum(rate(model_inference_duration_seconds_bucket[5m])) by (le, app))
+        - record: model:inference_requests:rate5m
+          expr: sum(rate(model_requests_total[5m])) by (app)
+        - record: model:inference_error_ratio:rate5m
+          expr: sum(rate(model_errors_total[5m])) by (app) / clamp_min(sum(rate(model_requests_total[5m])) by (app), 1)
+        - record: cluster:gpu_utilization:avg
+          expr: avg(nvidia_gpu_utilization_gpu)

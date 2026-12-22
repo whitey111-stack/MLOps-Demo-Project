@@ -1,31 +1,24 @@
 apiVersion: v2
 name: ai-models
-description: Comprehensive AI Model Deployment Suite for OpenShift
+description: OpenShift-ready Helm chart for deploying open-weights LLM and diffusion model inference endpoints on GPU clusters
 type: application
 version: 1.0.0
-appVersion: "1.0"
+appVersion: "1.0.0"
 keywords:
   - ai
-  - machine-learning
+  - mlops
   - llm
+  - vllm
   - stable-diffusion
   - openshift
+  - kubernetes
   - gpu
-home: https://github.com/anonymous/mlops-portfolio
+home: https://github.com/whitey111-stack/MLOps-Demo-Project
 sources:
-  - https://github.com/anonymous/mlops-portfolio
+  - https://github.com/whitey111-stack/MLOps-Demo-Project
 maintainers:
-  - name: MLOps Engineer
-    email: mlops@example.com
-dependencies:
-  - name: prometheus
-    version: "25.8.0"
-    repository: "https://prometheus-community.github.io/helm-charts"
-    condition: monitoring.prometheus.enabled
-  - name: grafana
-    version: "7.3.7"
-    repository: "https://grafana.github.io/helm-charts"
-    condition: monitoring.grafana.enabled
+  - name: whitey111-stack
+    url: https://github.com/whitey111-stack
 annotations:
   category: MLOps
   licenses: Apache-2.0

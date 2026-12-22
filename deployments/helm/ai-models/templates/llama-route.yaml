@@ -1,0 +1,23 @@
+{{- if and .Values.llama.enabled .Values.llama.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "ai-models.fullname" . }}-llama
+  labels:
+    {{- include "ai-models.labels" . | nindent 4 }}
+    app.kubernetes.io/component: llama-inference
+spec:
+  {{- if .Values.llama.route.host }}
+  host: {{ .Values.llama.route.host | quote }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ include "ai-models.fullname" . }}-llama
+  port:
+    targetPort: http
+  {{- if .Values.llama.route.tls }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  {{- end }}
+{{- end }}

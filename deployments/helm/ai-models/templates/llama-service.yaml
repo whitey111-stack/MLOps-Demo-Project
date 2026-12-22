@@ -1,0 +1,19 @@
+{{- if .Values.llama.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ai-models.fullname" . }}-llama
+  labels:
+    {{- include "ai-models.labels" . | nindent 4 }}
+    app.kubernetes.io/component: llama-inference
+spec:
+  type: {{ .Values.llama.service.type }}
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: llama-inference
+  ports:
+    - name: http
+      port: {{ .Values.llama.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}

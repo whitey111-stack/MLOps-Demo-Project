@@ -18,80 +18,96 @@ spec:
         app: llama-7b
         model: language-model
     spec:
+      # OpenShift restricted-v2 SCC assigns UID/GID automatically; omit runAsUser/fsGroup
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1001
-        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       serviceAccountName: ai-model-sa
+      automountServiceAccountToken: false
       containers:
-      - name: llama-inference
-        image: registry.redhat.io/ubi8/python-39:latest
-        ports:
-        - containerPort: 8080
-          name: http
-        env:
-        - name: MODEL_PATH
-          value: "/models/llama-7b"
-        - name: MAX_TOKENS
-          value: "2048"
-        - name: TEMPERATURE
-          value: "0.7"
-        - name: GPU_MEMORY_FRACTION
-          value: "0.8"
-        resources:
-          requests:
-            cpu: "4"
-            memory: "16Gi"
-            nvidia.com/gpu: "1"
-          limits:
-            cpu: "8"
-            memory: "32Gi"
-            nvidia.com/gpu: "1"
-        volumeMounts:
-        - name: model-storage
-          mountPath: /models
-          readOnly: true
-        - name: cache-storage
-          mountPath: /cache
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 8080
-          initialDelaySeconds: 60
-          periodSeconds: 30
-        readinessProbe:
-          httpGet:
-            path: /ready
-            port: 8080
-          initialDelaySeconds: 30
-          periodSeconds: 10
+        - name: llama-inference
+          image: vllm/vllm-openai:v0.6.4
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          args:
+            - "--model"
+            - "/models/llama-7b"
+            - "--port"
+            - "8080"
+            - "--max-model-len"
+            - "4096"
+            - "--gpu-memory-utilization"
+            - "0.85"
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: MODEL_PATH
+              value: "/models/llama-7b"
+            - name: HF_HOME
+              value: "/cache/huggingface"
+          resources:
+            requests:
+              cpu: "4"
+              memory: "16Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "8"
+              memory: "32Gi"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+              readOnly: true
+            - name: cache-storage
+              mountPath: /cache
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
       volumes:
-      - name: model-storage
-        persistentVolumeClaim:
-          claimName: llama-models-pvc
-      - name: cache-storage
-        persistentVolumeClaim:
-          claimName: inference-cache-pvc
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: llama-models-pvc
+        - name: cache-storage
+          persistentVolumeClaim:
+            claimName: inference-cache-pvc
       nodeSelector:
         accelerator: h100
         node-type: gpu-worker
       tolerations:
-      - key: "nvidia.com/gpu"
-        operator: "Exists"
-        effect: "NoSchedule"
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: llama-7b-service
   namespace: ai-models
+  labels:
+    app: llama-7b
 spec:
   selector:
     app: llama-7b
   ports:
-  - port: 80
-    targetPort: 8080
-    protocol: TCP
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
   type: ClusterIP
 ---
 apiVersion: route.openshift.io/v1

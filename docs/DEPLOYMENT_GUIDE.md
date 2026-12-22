@@ -26,8 +26,8 @@ This guide provides comprehensive instructions for deploying AI models to OpenSh
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd mlops-portfolio
+git clone https://github.com/whitey111-stack/MLOps-Demo-Project.git
+cd MLOps-Demo-Project
 
 # Make deployment script executable
 chmod +x scripts/deploy-model.sh

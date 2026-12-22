@@ -1,0 +1,85 @@
+{{- if .Values.stableDiffusion.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ai-models.fullname" . }}-sd-{{ .Values.stableDiffusion.model.variant }}
+  labels:
+    {{- include "ai-models.labels" . | nindent 4 }}
+    app.kubernetes.io/component: stable-diffusion
+    app: stable-diffusion-{{ .Values.stableDiffusion.model.variant }}
+spec:
+  replicas: {{ .Values.stableDiffusion.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: stable-diffusion
+  template:
+    metadata:
+      labels:
+        {{- include "ai-models.labels" . | nindent 8 }}
+        app.kubernetes.io/component: stable-diffusion
+        app: stable-diffusion-{{ .Values.stableDiffusion.model.variant }}
+    spec:
+      serviceAccountName: {{ include "ai-models.serviceAccountName" . }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.security.podSecurityContext | nindent 8 }}
+      containers:
+        - name: diffusion-inference
+          image: "{{ if .Values.global.imageRegistry }}{{ .Values.global.imageRegistry }}/{{ end }}{{ .Values.stableDiffusion.image.repository }}:{{ .Values.stableDiffusion.image.tag }}"
+          imagePullPolicy: {{ .Values.stableDiffusion.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.security.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.stableDiffusion.service.targetPort }}
+              protocol: TCP
+          env:
+            - name: MODEL_ID
+              value: {{ .Values.stableDiffusion.model.id | quote }}
+            - name: MODEL_PRECISION
+              value: {{ .Values.stableDiffusion.model.precision | quote }}
+            - name: HF_HOME
+              value: "/cache/huggingface"
+            - name: OUTPUT_DIR
+              value: "/outputs"
+            - name: PYTORCH_CUDA_ALLOC_CONF
+              value: "max_split_size_mb:512"
+          resources:
+            {{- toYaml .Values.stableDiffusion.resources | nindent 12 }}
+          volumeMounts:
+            - name: model-cache
+              mountPath: /cache
+            - name: output-storage
+              mountPath: /outputs
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 120
+            periodSeconds: 60
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: {{ .Values.stableDiffusion.storage.cachePvcName }}
+        - name: output-storage
+          persistentVolumeClaim:
+            claimName: {{ .Values.stableDiffusion.storage.outputsPvcName }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

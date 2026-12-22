@@ -28,9 +28,9 @@ provider "aws" {
   default_tags {
     tags = {
       Environment = var.environment
-      Project     = "mlops-portfolio"
+      Project     = "openshift-mlops-kit"
       ManagedBy   = "terraform"
-      Owner       = "mlops-team"
+      Owner       = "whitey111-stack"
     }
   }
 }

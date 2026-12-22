@@ -1,0 +1,91 @@
+{{- if .Values.llama.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ai-models.fullname" . }}-llama-{{ .Values.llama.model.size }}
+  labels:
+    {{- include "ai-models.labels" . | nindent 4 }}
+    app.kubernetes.io/component: llama-inference
+    app: llama-{{ .Values.llama.model.size }}
+spec:
+  replicas: {{ .Values.llama.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: llama-inference
+  template:
+    metadata:
+      labels:
+        {{- include "ai-models.labels" . | nindent 8 }}
+        app.kubernetes.io/component: llama-inference
+        app: llama-{{ .Values.llama.model.size }}
+    spec:
+      serviceAccountName: {{ include "ai-models.serviceAccountName" . }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.security.podSecurityContext | nindent 8 }}
+      containers:
+        - name: llama-inference
+          image: "{{ if .Values.global.imageRegistry }}{{ .Values.global.imageRegistry }}/{{ end }}{{ .Values.llama.image.repository }}:{{ .Values.llama.image.tag }}"
+          imagePullPolicy: {{ .Values.llama.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.security.containerSecurityContext | nindent 12 }}
+          args:
+            - "--model"
+            - {{ .Values.llama.model.path | quote }}
+            - "--port"
+            - {{ .Values.llama.service.targetPort | quote }}
+            - "--max-model-len"
+            - {{ .Values.llama.model.maxModelLen | quote }}
+            - "--gpu-memory-utilization"
+            - {{ .Values.llama.model.gpuMemoryUtilization | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.llama.service.targetPort }}
+              protocol: TCP
+          env:
+            - name: MODEL_SIZE
+              value: {{ .Values.llama.model.size | quote }}
+            - name: MODEL_PRECISION
+              value: {{ .Values.llama.model.precision | quote }}
+            - name: HF_HOME
+              value: "/cache/huggingface"
+          resources:
+            {{- toYaml .Values.llama.resources | nindent 12 }}
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+              readOnly: true
+            - name: cache-storage
+              mountPath: /cache
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: {{ .Values.llama.storage.modelsPvcName }}
+        - name: cache-storage
+          persistentVolumeClaim:
+            claimName: {{ .Values.llama.storage.cachePvcName }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

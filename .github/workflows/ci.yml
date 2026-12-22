@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run unit & component tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  helm-and-manifests:
+    name: Helm Lint, Render & YAML Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.4"
+
+      - name: Lint Helm chart (strict)
+        run: helm lint deployments/helm/ai-models --strict
+
+      - name: Render Helm chart templates
+        run: |
+          helm template ai-models deployments/helm/ai-models > /tmp/rendered-chart.yaml
+          test -s /tmp/rendered-chart.yaml
+
+      - name: Validate YAML manifests and Prometheus rules
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+          python3 - <<'PY'
+          import glob, sys, yaml
+
+          files = (
+              glob.glob("deployments/openshift/**/*.yaml", recursive=True)
+              + glob.glob("monitoring/prometheus/*.yaml")
+              + ["infrastructure/ansible/gpu-setup.yml", "/tmp/rendered-chart.yaml"]
+          )
+          for path in sorted(files):
+              with open(path, "r", encoding="utf-8") as fh:
+                  docs = list(yaml.safe_load_all(fh))
+              if not any(docs):
+                  print(f"ERROR: empty YAML file: {path}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"OK: {path} ({len(docs)} document(s))")
+          PY
+
+  shellcheck:
+    name: Shell Script Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck on deployment scripts
+        run: shellcheck scripts/deploy-model.sh
